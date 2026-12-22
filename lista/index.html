@@ -244,7 +244,12 @@ function pacote(){const L=S.cart.filter(i=>F1000(BY[i.k])&&i.q>=100&&i.q<1000).s
 // cb = preço combinado: 2 ou mais touros da mesma promoção, com doses iguais e mínimo de 100 de cada.
 const cbn=b=>b.cb&&promo(b)?b.cb:0;
 const combo=()=>{const L=S.cart.filter(i=>cbn(BY[i.k])&&i.q>=100);return new Set(L.filter(i=>L.some(j=>j!==i&&j.q==i.q)).map(i=>i.k))};
-const auto=(b,q)=>{let m=faixas(b).reduce((m,f)=>q>=f[0]&&f[1]<m?f[1]:m,b.p);if(cbn(b)&&combo().has(b.k))m=Math.min(m,b.cb);return q<1000&&pacote().ks.has(b.k)?Math.min(m,F1000(b)[1]):m};
+// Desconto por volume é do pedido: Zebu soma com Zebu e Taurino com Taurino (convencional, mínimo de 100 doses por touro).
+// Touro em promoção e touro "@" ajudam a somar, mas ficam no preço deles. Promoção Zebu: 300 e 600 somam entre os touros da promoção; 1.000 só pelo pacote (até 4).
+const conta=i=>{const b=BY[i.k];return b.t=='C'&&!b.na&&i.q>=100};
+const somam=b=>S.cart.filter(i=>conta(i)&&!BY[i.k].zb==!b.zb&&(!promo(b)||F1000(BY[i.k])));
+const nivel=(b,q)=>{if(q<100||b.t!='C'||(promo(b)&&!F1000(b)))return q;const t=somam(b).reduce((s,i)=>s+(i.k==b.k?0:i.q),q);return Math.max(q,promo(b)?Math.min(t,999):t)};
+const auto=(b,q)=>{const n=nivel(b,q);let m=faixas(b).reduce((m,f)=>n>=f[0]&&f[1]<m?f[1]:m,b.p);if(cbn(b)&&combo().has(b.k))m=Math.min(m,b.cb);return q<1000&&pacote().ks.has(b.k)?Math.min(m,F1000(b)[1]):m};
 const menor=b=>(promo(b)||[]).reduce((m,f)=>Math.min(m,f[1]),b.p);
 const emPromo=b=>!!promo(b)||(b.pf&&b.s>0);
 const base=i=>i.pm!=null?i.pm:auto(BY[i.k],i.q);
@@ -310,23 +315,29 @@ const botao=()=>{$('dadd').hidden=!!cur.na;return $('dadd').textContent=S.cart.s
 
 // ---------- pedido e orçamento ----------
 const CAMPOS={ped:[['h','Cliente'],['cliente','Nome ou razão social *'],['doc','CPF ou CNPJ *'],['ie','Inscrição estadual'],['fone','Telefone','tel'],['email','E-mail','email'],['end','Endereço'],['cidade','Cidade e UF *'],['cep','CEP'],['fazenda','Fazenda'],['munfaz','Município da fazenda'],['h','Fechamento'],['cond','Condição de pagamento *','sel'],['outra','Qual condição? *'],['forma','Forma de pagamento *','sel'],['vendedor','Vendedor *'],['regional','Regional'],['obs','Observações','area']],
-orc:[['h','Cliente'],['cliente','Nome *'],['fazenda','Fazenda'],['cidade','Cidade e UF'],['h','Proposta'],['vendedor','Vendedor *'],['vfone','Telefone do vendedor','tel'],['cond','Condição de pagamento','sel'],['outra','Qual condição?'],['forma','Forma de pagamento','sel'],['msgc','Mensagem de apresentação','area'],['obsc','Observações','area'],['sfoto','Incluir fotos','ck'],['sgen','Incluir pedigree e avaliação','ck']]};
+orc:[['h','Cliente'],['cliente','Nome *'],['fazenda','Fazenda'],['cidade','Cidade e UF'],['h','Proposta'],['vendedor','Vendedor *'],['vfone','Telefone do vendedor','tel'],['cond','Condição de pagamento','sel'],['outra','Qual condição?'],['forma','Forma de pagamento','sel'],['msgc','Mensagem de apresentação','area'],['obsc','Observações','area'],['sfoto','Incluir fotos','ck'],['sped','Incluir pedigree','ck'],['sgen','Incluir avaliação genética','ck']]};
 const OP={cond:['À vista','C/Apresentação',...[1,2,3,4,5,6,7,8].map(n=>n+(n>1?' parcelas':' parcela')),'Outra'],forma:['PIX','Cartão de crédito','Boleto']};
 if(S.f.pagto&&!S.f.cond){S.f.cond='Outra';S.f.outra=S.f.pagto}delete S.f.pagto;
 const pagto=()=>{const c=S.cart.filter(tem5),x=S.cart.filter(i=>!tem5(i)).map(i=>BY[i.k].n);return [S.f.cond=='Outra'?S.f.outra:S.f.cond,S.f.forma].filter(Boolean).join(', ')+(c.length?` (5% de desconto à vista já incluído nos preços${x.length?', exceto '+x.join(', '):''})`:'')};
 const fimMes=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth()+1,0).toLocaleDateString('pt-BR')};
 const validade=()=>`Preços válidos até ${fimMes()} ou enquanto durarem os estoques.`;
 const outra=()=>{const e=$('c-outra');if(e)e.closest('label').hidden=S.f.cond!='Outra'};
-function form(){const f=S.f;if(f.sfoto===undefined)f.sfoto=true;if(f.sgen===undefined)f.sgen=true;
+function form(){const f=S.f;if(f.sfoto===undefined)f.sfoto=true;if(f.sped===undefined)f.sped=f.sgen!==false;if(f.sgen===undefined)f.sgen=true;
  $('form').innerHTML=CAMPOS[S.modo].map(([k,l,t])=>k=='h'?`<h3>${l}</h3>`:t=='ck'?`<label class="ck full"><input type="checkbox" id="c-${k}" data-f="${k}" ${f[k]?'checked':''}>${l}</label>`:t=='area'?`<label class="full">${l}<textarea id="c-${k}" data-f="${k}" rows="2">${esc(f[k])}</textarea></label>`:t=='sel'?`<label>${l}<select id="c-${k}" data-f="${k}"><option value="">Escolher</option>${OP[k].map(o=>`<option ${f[k]==o?'selected':''}>${o}</option>`).join('')}</select></label>`:`<label>${l}<input id="c-${k}" data-f="${k}" type="${t||'text'}" value="${esc(f[k])}" ${k=='cliente'?'autocomplete="off"':''}></label>${k=='cliente'?'<div class="scli full" id="scli"></div>':''}`).join('');outra()}
-function dica(i){const b=BY[i.k],a=auto(b,i.q),n=pacote().ks.has(i.k)?null:faixas(b).find(f=>f[0]>i.q&&f[1]<a);
+function dica(i){const b=BY[i.k],a=auto(b,i.q),fz=faixas(b),pac=pacote().ks.has(i.k),q=nivel(b,i.q),L=b.zb?'Zebu':'Taurino',gr=promo(b)?'da promoção Zebu':L;
  if(i.pm!=null&&i.pm!=a)return `<p class="hint neg">Preço negociado. Pela tabela seria ${rs(a)}.</p>`;
  if(cbn(b))return combo().has(i.k)?'<p class="hint neg">Preço combinado: doses iguais entre touros da promoção.</p>':`<p class="hint up">Com outro touro desta promoção, em doses iguais (mínimo 100 de cada), cai para ${rs(b.cb)}.</p>`;
- return n?`<p class="hint up">Com mais ${num(n[0]-i.q)} doses cai para ${rs(n[1])}.</p>`:pacote().ks.has(i.k)?'<p class="hint neg">Preço do pacote de 1.000 doses, somado entre os touros da promoção.</p>':b.nd&&!promo(b)?'<p class="hint neg">Touro sem desconto por volume.</p>':''}
+ if(pac)return '<p class="hint neg">Preço do pacote de 1.000 doses, somado entre os touros da promoção.</p>';
+ const so=fz.reduce((m,f)=>i.q>=f[0]&&f[1]<m?f[1]:m,b.p),fa=fz.filter(f=>f[0]<=q).pop(),ok=a<so&&fa?`<p class="hint neg">Desconto de ${num(fa[0])} doses: os touros ${gr} do pedido somam ${num(q)}.</p>`:'';
+ let n=null,falta=0;if(i.q<100){const v=auto(b,100);if(v<a){falta=100-i.q;n=v}}
+ if(n==null){const x=fz.find(f=>f[0]>q&&f[1]<a);if(x){falta=x[0]-q;n=x[1]}}
+ const soma=i.q>=100&&b.t=='C'&&(!promo(b)||F1000(b));
+ return ok+(n!=null?`<p class="hint up">Com mais ${num(falta)} doses${soma?` neste ou em outro touro ${gr} (mínimo 100 por touro)`:''} cai para ${rs(n)}.</p>`:b.nd&&!promo(b)?`<p class="hint neg">Touro sem desconto por volume.${i.q>=100?' As doses dele ajudam a somar para os outros.':''}</p>`:'')}
+const somaTx=()=>[1,0].map(z=>{const L=S.cart.filter(i=>conta(i)&&!!BY[i.k].zb==!!z),t=L.reduce((s,i)=>s+i.q,0);return L.length>1&&L.some(i=>i.pm==null&&nivel(BY[i.k],i.q)>i.q&&auto(BY[i.k],i.q)<faixas(BY[i.k]).reduce((m,f)=>i.q>=f[0]&&f[1]<m?f[1]:m,BY[i.k].p))?`${z?'Zebu':'Taurino'} ${num(t)} doses`:''}).filter(Boolean).join(', ');
 function itens(){
- $('itens').innerHTML=S.cart.map((i,x)=>{const b=BY[i.k];return `<div class="it" data-i="${x}"><div class="top ${b.f!=null?'cf':''}">${mini(b)}<div><b>${esc(b.n)}</b><div class="sub">${esc(b.c)} · ${esc(raca(b))}${b.t!='C'?' · '+TIPO[b.t]:''}${b.s?' · '+EST[b.s]:''}</div>${b.s?'':tprev(b)+'<span class="tag es">Em espera</span>'}</div><b class="sb"></b></div><div class="f"><label>Doses<input id="q-${x}" data-q type="number" inputmode="numeric" min="1" value="${i.q||''}"></label><label>Preço da dose<input id="p-${x}" data-p inputmode="decimal" value="${base(i).toFixed(2).replace('.',',')}"></label><button class="x" data-rm aria-label="Remover ${esc(b.n)}">Remover</button></div><div class="di"></div><label class="ck l5" hidden><input type="checkbox" data-d5><span></span></label>${S.modo=='orc'?`${Object.keys(AV[b.id]||{}).length?`<label class="x" style="margin-top:8px">Avaliação no orçamento<select id="s-${x}" data-sm>${Object.keys(AV[b.id]).map(p=>`<option value="${p}" ${p==sumDe(b,i)?'selected':''}>${esc(SUM[p][0])}</option>`).join('')}</select></label>`:''}`:''}</div>`}).join('');minis($('itens'));totais()}
+ $('itens').innerHTML=S.cart.map((i,x)=>{const b=BY[i.k];return `<div class="it" data-i="${x}"><div class="top ${b.f!=null?'cf':''}">${mini(b)}<div><b>${esc(b.n)}</b><div class="sub">${esc(b.c)} · ${esc(raca(b))}${b.t!='C'?' · '+TIPO[b.t]:''}${b.s?' · '+EST[b.s]:''}</div>${b.s?'':tprev(b)+'<span class="tag es">Em espera</span>'}</div><b class="sb"></b></div><div class="f"><label>Doses<input id="q-${x}" data-q type="number" inputmode="numeric" min="1" value="${i.q||''}"></label><label>Preço da dose<input id="p-${x}" data-p inputmode="decimal" value="${base(i).toFixed(2).replace('.',',')}"></label><button class="x" data-rm aria-label="Remover ${esc(b.n)}">Remover</button></div><div class="di"></div><label class="ck l5" hidden><input type="checkbox" data-d5><span></span></label>${S.modo=='orc'?`${Object.keys(AV[b.id]||{}).length&&S.f.sgen!==false?`<label class="x" style="margin-top:8px">Avaliação no orçamento<select id="s-${x}" data-sm>${Object.keys(AV[b.id]).map(p=>`<option value="${p}" ${!['t','n'].includes(i.sm)&&p==sumDe(b,i)?'selected':''}>${esc(SUM[p][0])}</option>`).join('')}${Object.keys(AV[b.id]).length>1?`<option value="t" ${i.sm=='t'?'selected':''}>Todas as avaliações</option>`:''}<option value="n" ${i.sm=='n'?'selected':''}>Não colocar avaliação</option></select></label>`:''}`:''}</div>`}).join('');minis($('itens'));totais()}
 function totais(){let d=0,v=0;S.cart.forEach((i,x)=>{const e=$('itens').children[x];d+=i.q;v+=i.q*preco(i);if(e){e.querySelector('.sb').textContent=rs(i.q*preco(i));e.querySelector('.di').innerHTML=dica(i);const l=e.querySelector('.l5');l.hidden=!vista();l.querySelector('input').checked=tem5(i);l.querySelector('span').textContent=tem5(i)?`5% à vista: ${rs(preco(i))} a dose`:'Aplicar 5% à vista';const c=e.querySelector('[data-p]');if(i.pm==null&&c!=document.activeElement)c.value=base(i).toFixed(2).replace('.',',')}});
- const k=pacote();$('tpac').textContent=!k.ks.size&&k.n>1&&k.t>=500?`Com mais ${num(1000-k.t)} doses nos touros da promoção Zebu, fecha o pacote de 1.000 e todos caem para o preço de 1.000 doses.`:'';
+ const k=pacote();const sm=somaTx();$('tpac').textContent=sm?`Desconto por volume pela soma do pedido: ${sm}.`:'';if(!sm)$('tpac').textContent=!k.ks.size&&k.n>1&&k.t>=500?`Com mais ${num(1000-k.t)} doses nos touros da promoção Zebu, fecha o pacote de 1.000 e todos caem para o preço de 1.000 doses.`:'';
  $('tdos').textContent=num(d)+' doses no total';$('tval').textContent=rs(v);$('lav').hidden=S.f.cond!='À vista';$('av5').checked=!!S.f.av5;$('gwa').href='https://wa.me/?text='+encodeURIComponent(texto())}
 function texto(){const f=S.f,o=S.modo=='orc';let v=0,d=0;const l=S.cart.map(i=>{const b=BY[i.k],p=preco(i);v+=p*i.q;d+=i.q;return `• ${b.n} (${b.c}): ${num(i.q)} doses, ${o&&p<b.p?`de ${rs(b.p)} por`:'a'} ${rs(p)} = ${rs(p*i.q)}${o&&b.v?'\n  Vídeo: '+yt(b):''}`});
  const c=(r,k)=>f[k]?[r+': '+f[k]]:[];
@@ -392,20 +403,30 @@ async function pdfPedido(){const f={...S.f,pagto:pagto()},P=await folha('Pedido 
  tabela(P,[['Código',16,'left',28],['Touro',46,'left',50],['Raça e tipo',99,'left',36],['Doses',147,'right',16],['Preço',169,'right',22],['Total',194,'right',25]],S.cart.map(i=>{const b=BY[i.k],p=preco(i),n=i.pm!=null&&i.pm!=auto(b,i.q);neg=neg||n;q+=i.q;v+=p*i.q;return [b.c,b.n+(b.cp?' (CP)':''),raca(b)+(b.t!='C'?', '+TIPO[b.t].toLowerCase():''),num(i.q),rs(p)+(n?' *':''),rs(p*i.q)]}));
  P.cabe(14);P.y+=3;P.txt(num(q)+' doses',147,{b:1,s:11,a:'right'});P.txt(rs(v),194,{b:1,s:13,c:AZ,a:'right'});P.y+=7;
  if(neg){P.txt('* Preço negociado, diferente da tabela vigente.',14,{s:9,c:[90,90,90]});P.y+=5}
+ const sm=somaTx();if(sm){P.txt(`Desconto por volume aplicado pela soma do pedido: ${sm}.`,14,{s:9,c:[90,90,90]});P.y+=5}
  P.tit('Fechamento');kv([['Pagamento','pagto'],['Vendedor','vendedor'],['Regional','regional'],['Observações','obs']]);
  return P.fim('Pedido sujeito à conferência da regional e à disponibilidade de estoque.')}
+// quadro da avaliação, como no site: siglas em cima, DEP e TOP embaixo, amarelo do TOP 0,1 ao TOP 5
+function quadro(P,t,y){const d=P.d,x0=18,L=174,c0=13,n=t.c.length,w=Math.min((L-c0)/n,17.5),W=c0+w*n,h=5.4,CZ=[88,89,91];P.y=y+1.6;P.txt(t.t,x0,{b:1,s:9,c:[60,70,95]});y+=3.4;
+ d.setFillColor(...CZ).rect(x0+c0,y,w*n,h,'F').rect(x0,y+h,c0,h*2,'F');
+ const cel=(s,x,l,o)=>{let z=o.s;d.setFont('helvetica',o.b?'bold':'normal');while(z>5.5&&d.setFontSize(z).getTextWidth(s)>o.w-1)z-=.25;P.y=y+h*l+3.75;P.txt(s,x,{...o,s:z,a:'center',w:99})};
+ ['DEP','TOP'].forEach((s,k)=>cel(s,x0+c0/2,k+1,{b:1,s:8.5,c:[255,255,255],w:c0}));
+ t.c.forEach((c,k)=>{const x=x0+c0+w*k;if(c[3])d.setFillColor(255,236,64).rect(x,y+h*2,w,h,'F');cel(c[0],x+w/2,0,{b:1,s:8.5,c:[255,255,255],w});cel(c[1],x+w/2,1,{s:9,w});cel(c[2],x+w/2,2,{b:c[3],s:9,w})});
+ d.setDrawColor(190,196,208).setLineWidth(.2);for(let k=1;k<=n;k++)d.line(x0+c0+w*k,y+h,x0+c0+w*k,y+h*3);d.line(x0+c0,y+h*2,x0+W,y+h*2).line(x0+c0,y+h*3,x0+W,y+h*3);
+ d.setDrawColor(255);for(let k=1;k<n;k++)d.line(x0+c0+w*k,y,x0+c0+w*k,y+h);d.line(x0,y+h*2,x0+c0,y+h*2)}
 async function pdfOrc(){const f=S.f,P=await folha('Orçamento','Emitido em '+agora()),d=P.d;
  P.txt(f.cliente||'',14,{b:1,s:14});P.y+=5.5;const s=[f.fazenda,f.cidade].filter(Boolean).join(', ');if(s){P.txt(s,14,{c:[95,105,130]});P.y+=5.5}if(f.msgc){P.y+=1;P.par(f.msgc)}P.y+=3;let v=0,vl=0,q=0;
- for(const i of S.cart){const b=BY[i.k],p=preco(i),im=f.sfoto?await fotoPdf(b):null,zs=f.sgen?sumDe(b,i):null,G=zs?aval(b,zs).map((v,k)=>v&&{x:`${rot(zs,k)}: ${vg(v[0])}${v[1]!=null?` (${topTx(v)})`:''}`}).filter(Boolean):[],pg=G.length?SUM[zs][0]+(/\d/.test(AV[b.id][zs][0])?' '+AV[b.id][zs][0]:''):'',pd=f.sgen&&b.ped?[b.ped.pai&&'Pai: '+b.ped.pai,b.ped.avo&&'Avô materno: '+b.ped.avo,pg&&'Avaliação: '+pg].filter(Boolean):[];
+ for(const i of S.cart){const b=BY[i.k],p=preco(i),im=f.sfoto?await fotoPdf(b):null,A=AV[b.id]||{},zs=f.sgen===false||i.sm=='n'||!Object.keys(A).length?[]:i.sm=='t'?Object.keys(A).sort((x,y)=>(y=='7')-(x=='7')||(ORDEM[y]||0)-(ORDEM[x]||0)):[sumDe(b,i)],
+   TB=zs.map(z=>({t:SUM[z][0]+(/\d/.test(A[z][0])?' '+A[z][0]:''),c:A[z][1].map((v,k)=>v&&[SUM[z][1][k][0],vg(v[0]),v[1]==null?'':v[3]?'D'+vg(v[1]/10):vg(v[1]),v[1]!=null&&!v[3]&&v[1]<=5]).filter(Boolean)})).filter(t=>t.c.length),pd=f.sped!==false&&b.ped?[b.ped.pai&&'Pai: '+b.ped.pai,b.ped.avo&&'Avô materno: '+b.ped.avo].filter(Boolean):[];
   v+=p*i.q;vl+=Math.max(p,b.p)*i.q;q+=i.q;const tx=im?74:18,larg=im?72:128;let iw=52,ih=im?52*im.h/im.w:0;if(ih>42){iw*=42/ih;ih=42}
-  const nl=d.setFont('helvetica','bold').setFontSize(13).splitTextToSize(b.n,larg).length,gl=Math.ceil(G.length/2),H=Math.max(ih+8,nl*5.5+13+pd.length*4.6,b.v?37:29)+(gl?gl*5+5:0);P.cabe(H+4);const y0=P.y;
+  const nl=d.setFont('helvetica','bold').setFontSize(13).splitTextToSize(b.n,larg).length,ht=TB.length*22.5,H=Math.max(ih+8,nl*5.5+13+pd.length*4.6,b.v?37:29)+(ht?ht+1:0);P.cabe(H+4);const y0=P.y;
   d.setDrawColor(205,214,232).setLineWidth(.3).roundedRect(14,y0,182,H,2.5,2.5);if(im)d.addImage(im.d,'JPEG',18,y0+4,iw,ih);
   P.y=y0+8;P.txt(b.n,tx,{b:1,s:13,w:larg});P.y+=nl*5.5-.5;P.txt(raca(b)+' · '+b.c+(b.t!='C'?' · '+TIPO[b.t]:''),tx,{s:9.5,c:[95,105,130],w:larg});
   const yL=P.y;P.y=y0+7.5;
   if(p<b.p){const t='De '+rs(b.p);P.txt(t,192,{s:10.5,c:[110,115,130],a:'right'});const w=d.getTextWidth(t);d.setDrawColor(110).setLineWidth(.3).line(192-w,P.y-1.2,192,P.y-1.2);P.y+=7}
   P.txt((p<b.p?'Por ':'')+rs(p),192,{b:1,s:15,c:AZ,a:'right'});P.y+=4.5;P.txt('por dose',192,{s:9,c:[95,105,130],a:'right'});P.y+=5.5;P.txt(num(i.q)+' doses: '+rs(p*i.q),192,{b:1,s:10,a:'right'});if(b.v){const y=P.y+3.2;d.setFillColor(201,58,10).roundedRect(166,y,26,7,1.6,1.6,'F');P.y=y+4.8;P.txt('Ver vídeo',179,{b:1,s:9.5,c:[255,255,255],a:'center'});d.link(166,y,26,7,{url:yt(b)})}P.y=yL+5;
   pd.forEach(x=>{P.txt(x,tx,{s:9.5,w:larg+46});P.y+=4.6});
-  P.y=y0+H-gl*5+1;G.forEach((g,n)=>{const yy=P.y;P.y=yy+Math.floor(n/2)*5;P.txt(g.x,18+n%2*88,{s:9});P.y=yy});P.y=y0+H+4}
+  TB.forEach((t,n)=>quadro(P,t,y0+H-ht+n*22.5));P.y=y0+H+4}
  P.cabe(24);P.y+=5;P.txt(num(q)+' doses',14,{b:1,s:11});if(vl-v>.005){P.txt(`Pelo preço de lista: ${rs(vl)}. Economia de ${rs(vl-v)}.`,196,{s:10,c:[80,90,115],a:'right'});P.y+=7}P.txt('Total '+rs(v),196,{b:1,s:15,c:AZ,a:'right'});P.y+=9;
  [['Pagamento',pagto()],['Observações',f.obsc]].filter(x=>x[1]).forEach(x=>P.par(x[0]+': '+x[1]));
  P.cabe(14);P.y+=5;P.txt(f.vendedor||'',14,{b:1,s:11});if(f.vfone){P.y+=5;P.txt(f.vfone,14)}
@@ -461,7 +482,7 @@ $('exc').onclick=e=>duplo(e.target,()=>{delete e.target.dataset.arm;tira(S.id);p
 $('avi').onclick=e=>{if(e.target.id=='avok'){S.av=null;save();pedido()}};
 $('mab').onclick=()=>{aba='ab';meus()};$('mok').onclick=()=>{aba='ok';meus()};
 $('plist').onclick=e=>{const b=e.target.closest('[data-ac]');if(!b)return;const o=DB.L.find(o=>o.id==b.closest('.ped').dataset.o);if(!o)return meus();if(b.dataset.ac=='abre')abre2(o);else if(b.dataset.ac=='repete')repete(o);else duplo(b,()=>{tira(o.id);meus()})};
-$('form').addEventListener('input',e=>{const k=e.target.dataset.f;if(k){S.f[k]=e.target.type=='checkbox'?e.target.checked:e.target.value;if(k=='cond'){delete S.f.av5;S.cart.forEach(i=>delete i.d5)}outra();save();totais();$('msg').textContent='';
+$('form').addEventListener('input',e=>{const k=e.target.dataset.f;if(k){S.f[k]=e.target.type=='checkbox'?e.target.checked:e.target.value;if(k=='cond'){delete S.f.av5;S.cart.forEach(i=>delete i.d5)}outra();save();if(k=='sgen')itens();else totais();$('msg').textContent='';
  if(k=='cond'&&S.f.cond=='À vista'){const g=S.cart.filter(i=>i.pm!=null).length;pergunta('Aplicar 5% de desconto à vista?',`O desconto entra em cada touro do ${S.modo=='orc'?'orçamento':'pedido'}.${g?` ${g==1?'O touro com preço negociado fica':'Os touros com preço negociado ficam'} de fora, e você pode marcar se quiser.`:''}`,[['Sim, aplicar 5%',()=>{S.f.av5=true;save();totais()}],['Não aplicar']])}}});
 $('form').addEventListener('focusin',e=>{if(e.target.id=='c-cliente')sugCli();else if(e.target.dataset.f)$('scli').innerHTML=''});
 $('form').addEventListener('input',e=>{if(e.target.id=='c-cliente')sugCli()});
