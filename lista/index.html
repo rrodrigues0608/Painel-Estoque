@@ -258,6 +258,7 @@ const vista=()=>S.f.cond=='À vista'&&!!S.f.av5,tem5=i=>vista()&&(i.d5??i.pm==nu
 // orçamento parcelado: oferece o total à vista com 5%, sobre o pedido inteiro (preço negociado também). Vale sempre que a caixa aparece marcada.
 const parc=()=>/parcela/.test(S.f.cond||'')||S.f.cond=='Outra',temVista=()=>S.modo=='orc'&&S.f.sav!==false&&parc()&&S.cart.length>0;
 const totVista=()=>S.cart.reduce((s,i)=>s+i.q*Math.round(base(i)*(100-AV5)+1e-6)/100,0),txVista=()=>`Opção à vista com ${AV5}% de desconto: ${rs(totVista())}`;
+const txParc=v=>{const n=+(/^(\d+) parcela/.exec(S.f.cond||'')||[])[1];return n?`${n} ${n>1?'parcelas':'parcela'} de ${rs(Math.round(v/n*100)/100)}`:''};
 const preco=i=>tem5(i)?Math.round(base(i)*(100-AV5)+1e-6)/100:base(i);
 
 // ---------- lista ----------
@@ -344,7 +345,7 @@ function totais(){let d=0,v=0;S.cart.forEach((i,x)=>{const e=$('itens').children
  $('tdos').textContent=num(d)+' doses no total';$('tval').textContent=rs(v);const cv=$('c-sav');if(cv)cv.nextSibling.textContent=`Mostrar a opção à vista com ${AV5}% de desconto: ${rs(totVista())}`;$('lav').hidden=S.f.cond!='À vista';$('av5').checked=!!S.f.av5;$('gwa').href='https://wa.me/?text='+encodeURIComponent(texto())}
 function texto(){const f=S.f,o=S.modo=='orc';let v=0,d=0;const l=S.cart.map(i=>{const b=BY[i.k],p=preco(i);v+=p*i.q;d+=i.q;return `• ${b.n} (${b.c}): ${num(i.q)} doses, ${o&&p<b.p?`de ${rs(b.p)} por`:'a'} ${rs(p)} = ${rs(p*i.q)}${o&&b.v?'\n  Vídeo: '+yt(b):''}`});
  const c=(r,k)=>f[k]?[r+': '+f[k]]:[];
- return [o?'*Orçamento Alta*':'*Pedido para lançamento*',...c('Cliente','cliente'),...(o?[]:c('CPF/CNPJ','doc')),...c('Fazenda','fazenda'),...(o?[]:c('Município da fazenda','munfaz')),...c('Cidade','cidade'),'',...l,'',`*Total: ${num(d)} doses, ${rs(v)}*`,...(temVista()?[txVista()]:[]),...(pagto()?['Pagamento: '+pagto()]:[]),...c('Vendedor','vendedor'),...(o?c('Obs.','obsc'):c('Obs.','obs')),...(o?['',validade()]:[])].join('\n')}
+ return [o?'*Orçamento Alta*':'*Pedido para lançamento*',...c('Cliente','cliente'),...(o?[]:c('CPF/CNPJ','doc')),...c('Fazenda','fazenda'),...(o?[]:c('Município da fazenda','munfaz')),...c('Cidade','cidade'),'',...l,'',`*Total: ${num(d)} doses, ${rs(v)}*`,...(o&&txParc(v)?[txParc(v)]:[]),...(temVista()?[txVista()]:[]),...(pagto()?['Pagamento: '+pagto()]:[]),...c('Vendedor','vendedor'),...(o?c('Obs.','obsc'):c('Obs.','obs')),...(o?['',validade()]:[])].join('\n')}
 function pedido(){$('cvazio').hidden=S.cart.length>0;$('ctudo').hidden=!S.cart.length;$('mped').setAttribute('aria-pressed',S.modo=='ped');$('morc').setAttribute('aria-pressed',S.modo=='orc');$('gpdf').textContent=S.modo=='ped'?'Gerar PDF do pedido':'Gerar PDF do orçamento';$('msg').textContent='';$('novo').hidden=!S.cart.length;$('exc').textContent='Excluir este '+(S.modo=='orc'?'orçamento':'pedido');$('avi').hidden=!S.av?.length;$('avi').innerHTML=S.av?.length?`<b>Mudou desde a última vez</b><ul>${S.av.map(a=>`<li>${esc(a)}</li>`).join('')}</ul><button id="avok">Entendi</button>`:'';badge();form();itens()}
 
 // ---------- meus pedidos ----------
@@ -430,7 +431,7 @@ async function pdfOrc(){const f=S.f,P=await folha('Orçamento','Emitido em '+ago
   P.txt((p<b.p?'Por ':'')+rs(p),192,{b:1,s:15,c:AZ,a:'right'});P.y+=4.5;P.txt('por dose',192,{s:9,c:[95,105,130],a:'right'});P.y+=5.5;P.txt(num(i.q)+' doses: '+rs(p*i.q),192,{b:1,s:10,a:'right'});if(b.v){const y=P.y+3.2;d.setFillColor(201,58,10).roundedRect(166,y,26,7,1.6,1.6,'F');P.y=y+4.8;P.txt('Ver vídeo',179,{b:1,s:9.5,c:[255,255,255],a:'center'});d.link(166,y,26,7,{url:yt(b)})}P.y=yL+5;
   pd.forEach(x=>{P.txt(x,tx,{s:9.5,w:larg});P.y+=4.6});if(cpl)d.addImage(LCP.d,LCP.t,tx,P.y-2.2,8.2*LCP.w/LCP.h,8.2);
   TB.forEach((t,n)=>quadro(P,t,y0+H-ht+n*22.5));P.y=y0+H+4}
- P.cabe(24);P.y+=5;P.txt(num(q)+' doses',14,{b:1,s:11});if(vl-v>.005){P.txt(`Pelo preço de lista: ${rs(vl)}. Economia de ${rs(vl-v)}.`,196,{s:10,c:[80,90,115],a:'right'});P.y+=7}P.txt('Total '+rs(v),196,{b:1,s:15,c:AZ,a:'right'});if(temVista()){P.y+=6.5;const n=P.txt(txVista(),196,{b:1,s:11,c:[20,110,60],a:'right'});P.y+=n-4.6}P.y+=9;
+ P.cabe(38);P.y+=5;P.txt(num(q)+' doses',14,{b:1,s:11});if(vl-v>.005){P.txt(`Pelo preço de lista: ${rs(vl)}. Economia de ${rs(vl-v)}.`,196,{s:10,c:[80,90,115],a:'right'});P.y+=7}P.txt('Total '+rs(v),196,{b:1,s:15,c:AZ,a:'right'});const pc=txParc(v);if(pc){P.y+=6.5;P.txt(pc,196,{b:1,s:12,a:'right'})}if(temVista()){P.y+=6.5;P.txt(txVista(),196,{b:1,s:11,c:[20,110,60],a:'right'})}P.y+=9;
  [['Pagamento',pagto()],['Observações',f.obsc]].filter(x=>x[1]).forEach(x=>P.par(x[0]+': '+x[1]));
  P.cabe(14);P.y+=5;P.txt(f.vendedor||'',14,{b:1,s:11});if(f.vfone){P.y+=5;P.txt(f.vfone,14)}
  return P.fim(validade())}
