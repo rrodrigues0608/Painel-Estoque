@@ -128,6 +128,7 @@ body.cb{padding-bottom:146px}
   <div class="empty" id="pvazio" hidden></div>
   <p class="note" style="margin-top:16px">Os pedidos ficam salvos só neste aparelho. São guardados os 40 concluídos mais recentes.</p>
   <button id="sair" style="margin-top:12px">Sair e pedir a senha de novo</button>
+  <div id="ccli" hidden><p class="note" style="margin-top:12px"></p><button id="cap" style="margin-top:8px">Apagar clientes salvos</button></div>
  </div>
 </section>
 <a class="pbar" id="pbar" href="#pedido" hidden><span><i id="pbt"></i><b id="pbv"></b></span></a>
@@ -153,6 +154,7 @@ dialog::backdrop{background:#0008}
 .tb{width:100%;border-collapse:collapse;font-size:15px}.tb th{font-size:13px;color:var(--mute);text-align:right;font-weight:600}.tb th:first-child{text-align:left}.tb td,.tb th{padding-left:10px;white-space:nowrap}.tb td:first-child,.tb th:first-child{padding-left:0;white-space:normal}.tb td{padding-block:6px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}.tb td:first-child{text-align:left}.tb b{color:var(--blue)}
 details{border:1px solid var(--line);border-radius:12px;padding:0 12px}summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}summary::after{content:'+';margin-left:auto;font-size:22px;color:var(--mute)}details[open] summary::after{content:'–'}details>div{padding-bottom:12px}
 .arv,.arv ul{list-style:none;margin:0;padding:0}.arv ul{padding-left:14px;border-left:2px solid var(--line);margin-left:4px}.arv li{padding-top:7px;line-height:1.25}.arv small{display:block;color:var(--mute)}
+.scli:not(:empty){border:1px solid var(--line);border-radius:10px;overflow:hidden}.scli div{display:flex;border-bottom:1px solid var(--line)}.scli div:last-child{border:0}.scli button{border:0;border-radius:0;text-align:left}.scli [data-cli]{flex:1;min-width:0;display:block;font-weight:500}.scli b,.scli span{display:block}.scli span{color:var(--mute);font-size:14px}.scli .esq{flex:none;color:var(--mute);font-size:14px;font-weight:500}
 .note{font-size:14px;color:var(--mute);margin:0}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}.kv dt{color:var(--mute)}.kv dd{margin:0;font-weight:600;text-align:right}
 .foto{width:100%;padding:0;border:0;aspect-ratio:3/2;border-radius:12px}
@@ -316,7 +318,7 @@ const fimMes=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(
 const validade=()=>`Preços válidos até ${fimMes()} ou enquanto durarem os estoques.`;
 const outra=()=>{const e=$('c-outra');if(e)e.closest('label').hidden=S.f.cond!='Outra'};
 function form(){const f=S.f;if(f.sfoto===undefined)f.sfoto=true;if(f.sgen===undefined)f.sgen=true;
- $('form').innerHTML=CAMPOS[S.modo].map(([k,l,t])=>k=='h'?`<h3>${l}</h3>`:t=='ck'?`<label class="ck full"><input type="checkbox" id="c-${k}" data-f="${k}" ${f[k]?'checked':''}>${l}</label>`:t=='area'?`<label class="full">${l}<textarea id="c-${k}" data-f="${k}" rows="2">${esc(f[k])}</textarea></label>`:t=='sel'?`<label>${l}<select id="c-${k}" data-f="${k}"><option value="">Escolher</option>${OP[k].map(o=>`<option ${f[k]==o?'selected':''}>${o}</option>`).join('')}</select></label>`:`<label>${l}<input id="c-${k}" data-f="${k}" type="${t||'text'}" value="${esc(f[k])}"></label>`).join('');outra()}
+ $('form').innerHTML=CAMPOS[S.modo].map(([k,l,t])=>k=='h'?`<h3>${l}</h3>`:t=='ck'?`<label class="ck full"><input type="checkbox" id="c-${k}" data-f="${k}" ${f[k]?'checked':''}>${l}</label>`:t=='area'?`<label class="full">${l}<textarea id="c-${k}" data-f="${k}" rows="2">${esc(f[k])}</textarea></label>`:t=='sel'?`<label>${l}<select id="c-${k}" data-f="${k}"><option value="">Escolher</option>${OP[k].map(o=>`<option ${f[k]==o?'selected':''}>${o}</option>`).join('')}</select></label>`:`<label>${l}<input id="c-${k}" data-f="${k}" type="${t||'text'}" value="${esc(f[k])}" ${k=='cliente'?'autocomplete="off"':''}></label>${k=='cliente'?'<div class="scli full" id="scli"></div>':''}`).join('');outra()}
 function dica(i){const b=BY[i.k],a=auto(b,i.q),n=pacote().ks.has(i.k)?null:faixas(b).find(f=>f[0]>i.q&&f[1]<a);
  if(i.pm!=null&&i.pm!=a)return `<p class="hint neg">Preço negociado. Pela tabela seria ${rs(a)}.</p>`;
  if(cbn(b))return combo().has(i.k)?'<p class="hint neg">Preço combinado: doses iguais entre touros da promoção.</p>':`<p class="hint up">Com outro touro desta promoção, em doses iguais (mínimo 100 de cada), cai para ${rs(b.cb)}.</p>`;
@@ -342,9 +344,9 @@ function confere(o){const av=[];const fora=o.cart.filter(i=>!vale(i.k));fora.for
 const vai=h=>{if(location.hash=='#'+h)rota();else location.hash=h};
 function abre2(o){confere(o);o.st='ab';save();vai('pedido')}
 function comeca(h){S=vazio(le().v);DB.ab=null;grava();badge();vai(h)}
-function conclui(){save();S.st='ok';S.av=null;grava();comeca('lista')}
+function conclui(){save();guardaCli();S.st='ok';S.av=null;grava();comeca('lista')}
 function repete(o){const f={...o.f};['obs','obsc','msgc'].forEach(k=>delete f[k]);S={...vazio(),modo:o.modo,f,cart:o.cart.filter(i=>vale(i.k)).map(i=>({k:i.k,q:i.q,pm:null,sm:i.sm}))};const fora=o.cart.filter(i=>!vale(i.k)).map(i=>`${i.n||i.k} ${BY[i.k]?'não está aceitando pedidos':'saiu da lista'} e não foi copiado.`);if(fora.length)S.av=fora;save();vai('pedido')}
-function meus(){le();$('mab').setAttribute('aria-pressed',aba=='ab');$('mok').setAttribute('aria-pressed',aba=='ok');const L=DB.L.filter(o=>o.st==aba).sort((a,b)=>b.up-a.up);
+function meus(){le();nCli();$('mab').setAttribute('aria-pressed',aba=='ab');$('mok').setAttribute('aria-pressed',aba=='ok');const L=DB.L.filter(o=>o.st==aba).sort((a,b)=>b.up-a.up);
  $('mab').textContent=`Em aberto (${DB.L.filter(o=>o.st=='ab').length})`;$('mok').textContent=`Concluídos (${DB.L.filter(o=>o.st=='ok').length})`;
  $('plist').innerHTML=L.map(o=>`<article class="ped" data-o="${esc(o.id)}"><div class="top"><div><h3>${esc(o.f.cliente||'Sem cliente')}</h3><div class="sub">${esc([o.f.fazenda,quando(o.up)].filter(Boolean).join(', '))}</div></div><b>${o.tot!=null?rs(o.tot):''}</b></div><div class="tags"><span class="tag">${o.modo=='orc'?'Orçamento':'Pedido'}</span>${o.id==S.id&&S.cart.length?'<span class="tag pm">Na tela agora</span>':''}<span class="tag">${nt(o.cart.length)}${o.dos?', '+num(o.dos)+' doses':''}</span></div><div class="sub">${esc(nomes(o))}</div><div class="bt">${o.st=='ab'?'<button class="main" data-ac="abre">Continuar</button>':'<button class="main" data-ac="repete">Repetir pedido</button><button data-ac="abre">Reabrir</button>'}<button data-ac="exc">Excluir</button></div></article>`).join('');
  $('pvazio').hidden=L.length>0;$('pvazio').textContent=aba=='ab'?'Nenhum pedido em aberto.':'Nenhum pedido concluído ainda.'}
@@ -354,6 +356,19 @@ const duplo=(b,fn)=>{if(b.dataset.arm)return fn();const t=b.textContent;b.datase
 function pergunta(t,x,bs){$('qt').textContent=t;$('qx').textContent=x;$('qb').innerHTML=bs.map((b,i)=>`<button data-close data-i="${i}" class="${i?'':'main'}">${esc(b[0])}</button>`).join('');$('qb').onclick=e=>{const i=e.target.dataset.i;if(i!=null)bs[i][1]?.()};$('dq').showModal()}
 function pronto(){if(S.modo=='orc')pergunta('Orçamento gerado','Ele fica em aberto até o cliente responder. Quando fechar, vire pedido sem digitar de novo.',[['Deixar em aberto'],['Cliente fechou, virar pedido',()=>{S.modo='ped';save();pedido();scrollTo(0,0)}],['Concluir e começar outro',conclui]]);
  else pergunta('O pedido foi concluído?','Concluindo, ele vai para “Concluídos” e a tela fica limpa para o próximo cliente.',[['Sim, concluir',conclui],['Ainda não, deixar em aberto']])}
+
+// ---------- clientes já atendidos ----------
+// DB.c = clientes digitados neste aparelho (no máximo 500). Nunca saem dele. Entram ao gerar PDF, enviar ou copiar o resumo, ou concluir.
+const CC=['cliente','doc','ie','fone','email','end','cidade','cep','fazenda','munfaz'],dig=s=>String(s||'').replace(/\D/g,'');
+const mesmoCli=(a,b)=>norm(a.fazenda)==norm(b.fazenda)&&(dig(a.doc)&&dig(b.doc)?dig(a.doc)==dig(b.doc):norm(a.cliente)==norm(b.cliente));
+function poeCli(L,f,up){const n={up};CC.forEach(k=>{const v=String(f[k]||'').trim();if(v)n[k]=v});if(!n.cliente||n.cliente.length<3)return L;
+ const v=L.find(c=>mesmoCli(c,n))||L.find(c=>!c.fazenda!=!n.fazenda&&mesmoCli({...c,fazenda:''},{...n,fazenda:''}));return [{...v,...n},...L.filter(c=>c!=v)].slice(0,500)}
+const guardaCli=()=>{le();DB.c=poeCli(DB.c||[],S.f,Date.now());grava()};
+const nCli=()=>{const n=(DB.c||[]).length;$('ccli').hidden=!n;$('ccli').querySelector('p').textContent=(n==1?'1 cliente salvo':num(n)+' clientes salvos')+' neste aparelho para preencher os próximos pedidos. Ninguém mais tem acesso a eles por aqui.'};
+function sugCli(){const e=$('scli');if(!e)return;const q=norm($('c-cliente').value),w=q.split(/\s+/).filter(Boolean),d=dig(q);
+ const L=(DB.c||[]).filter(c=>{const z=norm([c.cliente,c.fazenda,c.cidade].join(' '));return w.every(x=>z.includes(x))||d.length>2&&dig(c.doc).includes(d)}).slice(0,5);
+ e.innerHTML=L.map(c=>`<div><button type="button" data-cli="${DB.c.indexOf(c)}"><b>${esc(c.cliente)}</b><span>${esc([c.fazenda,c.cidade].filter(Boolean).join(', ')||c.doc||'')}</span></button><button type="button" class="esq" data-esq="${DB.c.indexOf(c)}">Esquecer</button></div>`).join('')}
+if(!DB.c){DB.c=[];[...DB.L].sort((a,b)=>a.up-b.up).forEach(o=>DB.c=poeCli(DB.c,o.f||{},o.up));if(DB.c.length)grava()}
 
 // ---------- PDF ----------
 const AZ=[21,61,136];
@@ -438,7 +453,7 @@ document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if
 $('dbody').onclick=async e=>{const b=e.target;if(b.id!='dfoto')return;const t='Baixar ou enviar foto';b.disabled=true;b.textContent='Preparando…';try{const c=await recorte(cur);b.textContent=await entrega(await new Promise(r=>c.toBlob(r,'image/jpeg',.92)),slug(cur.n)+'.jpg')||t}catch(x){console.warn(x);b.textContent='Não consegui salvar a foto'}b.disabled=false;setTimeout(()=>b.textContent=t,2500)};
 $('dadd').onclick=()=>{toggle(cur.k);botao();lista()};
 const copia=async(t,b)=>{const o=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copiado'}catch(e){b.textContent='Não copiou'}setTimeout(()=>b.textContent=o,1600)};
-$('dcopy').onclick=e=>copia(resumo(cur),e.target);$('gcp').onclick=e=>copia(texto(),e.target);
+$('dcopy').onclick=e=>copia(resumo(cur),e.target);$('gcp').onclick=e=>{guardaCli();copia(texto(),e.target)};$('gwa').addEventListener('click',guardaCli);
 $('gol').onclick=()=>location.hash='lista';
 $('mped').onclick=()=>{S.modo='ped';save();pedido()};$('morc').onclick=()=>{S.modo='orc';save();pedido()};
 $('novo').onclick=$('novo2').onclick=()=>comeca('lista');
@@ -448,6 +463,12 @@ $('mab').onclick=()=>{aba='ab';meus()};$('mok').onclick=()=>{aba='ok';meus()};
 $('plist').onclick=e=>{const b=e.target.closest('[data-ac]');if(!b)return;const o=DB.L.find(o=>o.id==b.closest('.ped').dataset.o);if(!o)return meus();if(b.dataset.ac=='abre')abre2(o);else if(b.dataset.ac=='repete')repete(o);else duplo(b,()=>{tira(o.id);meus()})};
 $('form').addEventListener('input',e=>{const k=e.target.dataset.f;if(k){S.f[k]=e.target.type=='checkbox'?e.target.checked:e.target.value;if(k=='cond'){delete S.f.av5;S.cart.forEach(i=>delete i.d5)}outra();save();totais();$('msg').textContent='';
  if(k=='cond'&&S.f.cond=='À vista'){const g=S.cart.filter(i=>i.pm!=null).length;pergunta('Aplicar 5% de desconto à vista?',`O desconto entra em cada touro do ${S.modo=='orc'?'orçamento':'pedido'}.${g?` ${g==1?'O touro com preço negociado fica':'Os touros com preço negociado ficam'} de fora, e você pode marcar se quiser.`:''}`,[['Sim, aplicar 5%',()=>{S.f.av5=true;save();totais()}],['Não aplicar']])}}});
+$('form').addEventListener('focusin',e=>{if(e.target.id=='c-cliente')sugCli();else if(e.target.dataset.f)$('scli').innerHTML=''});
+$('form').addEventListener('input',e=>{if(e.target.id=='c-cliente')sugCli()});
+$('form').addEventListener('click',e=>{const a=e.target.closest('[data-cli]'),x=e.target.closest('[data-esq]');
+ if(a){const c=DB.c[a.dataset.cli];CC.forEach(k=>{if(c[k])S.f[k]=c[k];else delete S.f[k]});save();form();totais();badge();$('msg').textContent=''}
+ else if(x)duplo(x,()=>{const c=DB.c[x.dataset.esq];le();DB.c=DB.c.filter(y=>!(mesmoCli(y,c)));grava();sugCli()})});
+$('cap').onclick=e=>duplo(e.target,()=>{le();DB.c=[];grava();nCli()});
 $('av5').onchange=e=>{S.f.av5=e.target.checked;S.cart.forEach(i=>delete i.d5);save();totais()};
 $('itens').addEventListener('input',e=>{const r=e.target.closest('.it');if(!r)return;const i=S.cart[r.dataset.i];
  if('q' in e.target.dataset){i.q=Math.max(0,Math.floor(+e.target.value||0));if(i.pm==null)r.querySelector('[data-p]').value=base(i).toFixed(2).replace('.',',')}
@@ -461,7 +482,7 @@ document.addEventListener('click',e=>{const z=e.target.closest('[data-z]');if(!z
 $('gpdf').onclick=e=>{const o=S.modo=='orc',ob=o?['cliente','vendedor']:['cliente','doc','cidade','cond',...(S.f.cond=='Outra'?['outra']:[]),'forma','vendedor'],falta=ob.find(k=>!String(S.f[k]||'').trim());
  if(falta){$('msg').textContent='Preencha: '+CAMPOS[S.modo].find(c=>c[0]==falta)[1].replace(/[ *?]+$/,'')+'.';$('c-'+falta).focus();return}
  const z=S.cart.findIndex(i=>!i.q);if(z>=0){$('msg').textContent='Informe as doses de '+BY[S.cart[z].k].n+'.';$('q-'+z).focus();return}
- gera(e.target,o?pdfOrc:pdfPedido,(o?'Orcamento_':'Pedido_')+slug(S.f.cliente)+'_'+hoje()+'.pdf',m=>$('msg').textContent=m,pronto)};
+ guardaCli();gera(e.target,o?pdfOrc:pdfPedido,(o?'Orcamento_':'Pedido_')+slug(S.f.cliente)+'_'+hoje()+'.pdf',m=>$('msg').textContent=m,pronto)};
 addEventListener('claude:export',e=>e.detail.setRows('#grid',filtra().map(b=>({Touro:b.n,Código:b.c,Raça:raca(b),Tipo:TIPO[b.t],Lista:b.na?'':rs(b.p),Promoção:(promo(b)||[]).map(f=>f[0]+': '+rs(f[1])).join('; '),Pai:b.ped?.pai||'','Avô materno':b.ped?.avo||'',Estoque:b.na?NAO:EST[b.s],Previsão:prev(b),ConceptPlus:b.cp?'Sim':''}))));
 // ---------- senha ----------
 const KP='lista-corte-chave',b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))),de64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
